@@ -154,7 +154,12 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-a
 
 <script>
 const $ = id => document.getElementById(id);
-const END = '2027-01-01';
+function endISO() {
+  const t = new Date();
+  t.setDate(t.getDate() + 21);
+  return isoOf(t);
+}
+const endLabel = () => fmtDate(endISO(), { month: 'long', day: 'numeric', year: 'numeric' });
 const KEY_STOPS = 'routeClosures.stops';
 const KEY_TT = 'routeClosures.ttKey';
 const pad = n => String(n).padStart(2, '0');
@@ -258,7 +263,7 @@ function openForm(s) {
   $('gps-msg').textContent = gps ? 'Location saved on this stop.' : '';
   $('suggest').replaceChildren();
   setMsg('');
-  $('range-note').textContent = `Today is ${fmtDate(todayISO(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}. Closed days run through January 1, 2027.`;
+  $('range-note').textContent = `Today is ${fmtDate(todayISO(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}. Closed days run through ${endLabel()}.`;
   renderCal();
   updateCount();
   checkDup();
@@ -366,8 +371,9 @@ function renderCal() {
   const cal = $('cal');
   cal.replaceChildren();
   const today = todayISO();
+  const firstOfMonth = today.slice(0, 8) + '01';
   let cur = null, grid = null;
-  for (const iso of dateRange(today, END)) {
+  for (const iso of dateRange(firstOfMonth, endISO())) {
     const [y, m, d] = iso.split('-').map(Number);
     const key = y + '-' + m;
     if (key !== cur) {
@@ -379,7 +385,8 @@ function renderCal() {
       cal.append(grid);
     }
     const on = selected.has(iso);
-    const b = el('button', { class: 'day' + (on ? ' on' : '') + (iso === today ? ' today' : ''), 'aria-pressed': String(on), 'aria-label': fmtDate(iso, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }, String(d));
+    const past = iso < today;
+    const b = el('button', { class: 'day' + (on ? ' on' : '') + (iso === today ? ' today' : '') + (past ? ' past' : ''), 'aria-pressed': String(on), 'aria-label': fmtDate(iso, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), ...(past ? { disabled: '' } : {}) }, String(d));
     b.onclick = () => {
       if (selected.has(iso)) selected.delete(iso); else selected.add(iso);
       const now = selected.has(iso);
@@ -443,7 +450,7 @@ function renderReport() {
   const sorted = sortStops(stops);
   const withDays = sorted.filter(s => s.closedDates.length).length;
   const printed = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-  r.append(el('h2', {}, 'Route closures'), el('p', { class: 'muted' }, `Printed ${printed} · Closures through January 1, 2027`));
+  r.append(el('h2', {}, 'Route closures'), el('p', { class: 'muted' }, `Printed ${printed} · Closures through ${endLabel()}`));
   const tb = el('tbody');
   for (const s of sorted) {
     tb.append(el('tr', {}, el('td', {}, addr(s)), el('td', {}, s.closedDates.length ? s.closedDates.map(d => fmtDate(d)).join(', ') : '—')));
@@ -458,7 +465,7 @@ function listHTML() {
   const stamp = fmtDate(todayISO(), { month: 'long', day: 'numeric', year: 'numeric' });
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Route closures</title>
 <style>body{font:14px/1.4 system-ui,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0 0 4px}p{margin:4px 0;color:#444}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:7px;border-bottom:1px solid #999;vertical-align:top}th{border-bottom:2px solid #000}tr{break-inside:avoid}@media print{body{margin:0}}</style></head>
-<body><h1>Route closures</h1><p>Printed ${esc(stamp)} · Closures through January 1, 2027</p>
+<body><h1>Route closures</h1><p>Printed ${esc(stamp)} · Closures through ${esc(endLabel())}</p>
 <table><thead><tr><th>Address</th><th>Closed on</th></tr></thead><tbody>${listRows(esc)}</tbody></table>
 <p>${stops.length} stops · ${stops.filter(s => s.closedDates.length).length} with closures</p></body></html>`;
 }
