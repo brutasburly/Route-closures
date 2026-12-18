@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Closures">
+<meta name="theme-color" content="#2d6a4f">
+<title>Route Closures</title>
+<style>
+:root{--bg:#f5f5f2;--card:#fff;--text:#1c1c1a;--muted:#67675f;--line:#d8d8d0;--accent:#2d6a4f;--accent-text:#fff;--day:#eeeee8;--warn:#7a5000;--warnbg:#fff4da;--danger:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#141513;--card:#1f201d;--text:#ecece6;--muted:#a3a39a;--line:#3a3b36;--accent:#6fbf93;--accent-text:#0f1a13;--day:#2a2b27;--warn:#f0c674;--warnbg:#3a2e12;--danger:#ff8a80;color-scheme:dark}}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+header.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 16px 8px;max-width:640px;margin:0 auto}
+h1{font-size:20px;margin:0}
+h2{font-size:18px;margin:14px 0 6px}
+h3{font-size:16px;margin:16px 0 6px}
+nav{display:flex;gap:6px}
+button{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid var(--line);background:var(--card);color:var(--text);min-height:44px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+button.ghost{background:transparent}
+button.small{padding:6px 10px;min-height:36px;font-size:14px}
+button.wide{width:100%;text-align:left;margin-top:6px;display:block}
+button.danger{color:var(--danger);border-color:var(--danger);background:transparent;width:100%;margin-top:12px}
+button.tab.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+button:disabled{opacity:.5}
+input{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);min-height:44px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+main{padding:8px 16px 40px;max-width:640px;margin:0 auto}
+.row2{display:flex;gap:10px;align-items:flex-end;margin:8px 0}
+.between{justify-content:space-between;align-items:center}
+.grow{flex:1;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
+.card-row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.muted{color:var(--muted);font-size:14px;margin:4px 0}
+.notice{padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin:10px 0}
+.notice.warn{background:var(--warnbg);color:var(--warn);border-color:transparent;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#search{margin-top:6px}
+#cal h3{font-size:15px;margin:16px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{text-align:center;font-size:12px;color:var(--muted);padding:4px 0}
+button.day{padding:0;min-height:40px;font-size:14px;border-radius:8px;background:var(--day);border:1px solid transparent}
+button.day.on{background:var(--accent);color:var(--accent-text)}
+button.day.today{border-color:var(--accent)}
+.actions{display:flex;gap:10px;margin-top:14px}
+.actions .primary{flex:1}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+.tool{display:flex;flex-direction:column;gap:6px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+@media print{
+  header.top,#status,main>section:not(#v-print),.no-print{display:none!important}
+  body{background:#fff;color:#000;font-size:11pt}
+  main{max-width:none;padding:0}
+  #v-print{display:block!important}
+  #report *{color:#000!important}
+  th,td{border-bottom:1px solid #999;font-size:11pt}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Route Closures</h1>
+  <nav>
+    <button id="nav-stops" class="tab on">Stops</button>
+    <button id="nav-add" class="tab">+ Add</button>
+    <button id="nav-print" class="tab">Print</button>
+    <button id="nav-tools" class="tab">Tools</button>
+  </nav>
+</header>
+<p id="status" class="notice" hidden></p>
+<main>
+  <section id="v-stops">
+    <input id="search" type="search" placeholder="Search addresses">
+    <div id="list"></div>
+  </section>
+
+  <section id="v-form" hidden>
+    <h2 id="form-title">Add stop</h2>
+    <div class="row2">
+      <label style="width:110px">Number<input id="num" inputmode="numeric" autocomplete="off"></label>
+      <label class="grow">Street<input id="street" autocomplete="off" placeholder="e.g. Maple Avenue"></label>
+    </div>
+    <label>Suite or unit (optional)<input id="suite" autocomplete="off" placeholder="e.g. Ste 200"></label>
+    <p id="dup" class="notice warn" hidden></p>
+
+    <div class="card">
+      <button id="gps" class="ghost">Use my location</button>
+      <p id="gps-msg" class="muted"></p>
+      <div id="suggest"></div>
+      <div id="nearby"></div>
+    </div>
+
+    <h3>Closed days</h3>
+    <p class="muted" id="range-note"></p>
+    <div class="row2 between">
+      <span id="count" class="muted"></span>
+      <button id="clear-days" class="ghost small">Clear days</button>
+    </div>
+    <div id="cal"></div>
+
+    <p id="msg" class="notice" hidden></p>
+    <div class="actions">
+      <button id="save" class="primary">Save</button>
+      <button id="cancel" class="ghost">Cancel</button>
+    </div>
+    <button id="delete" class="danger" hidden>Delete stop</button>
+  </section>
+
+  <section id="v-print" hidden>
+    <div class="no-print">
+      <p class="muted">Print this page, or use Tools to share a file.</p>
+      <button id="print-btn" class="primary">Print</button>
+    </div>
+    <div id="report"></div>
+  </section>
+
+  <section id="v-tools" hidden>
+    <div class="tool">
+      <strong>Share closure list</strong>
+      <p class="muted">Creates a printable file you can email or save. Opens in any browser, and you can print it or save it as a PDF.</p>
+      <button id="share-report" class="primary">Share or save list</button>
+    </div>
+    <div class="tool">
+      <strong>Back up data</strong>
+      <p class="muted">Saves every stop to a file. Keep it in your email or cloud storage in case the phone or browser data is lost.</p>
+      <button id="backup">Save backup file</button>
+    </div>
+    <div class="tool">
+      <strong>Restore from backup</strong>
+      <p class="muted">Adds stops from a backup file. Any address you already have is skipped, so nothing is duplicated.</p>
+      <label class="small-label">Choose backup file<input id="restore-file" type="file" accept=".json,application/json"></label>
+      <p id="restore-msg" class="muted"></p>
+    </div>
+    <div class="tool">
+      <strong>TomTom API key</strong>
+      <p class="muted">Used only for the address lookup. Stored on this device.</p>
+      <div class="row2">
+        <input id="tt-key" type="password" autocomplete="off" placeholder="Paste your key">
+        <button id="tt-save" class="primary small">Save</button>
+      </div>
+      <p id="tt-msg" class="muted"></p>
+    </div>
+    <div class="tool">
+      <strong>Clear all data</strong>
+      <p class="muted">Deletes every stop on this device. Save a backup first. This can't be undone.</p>
+      <button id="clear-all" class="danger">Clear all stops</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const END = '2027-01-01';
+const KEY_STOPS = 'routeClosures.stops';
+const KEY_TT = 'routeClosures.ttKey';
+const pad = n => String(n).padStart(2, '0');
+const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayISO = () => isoOf(new Date());
+function dateRange(from, to) {
+  const out = [];
+  const t = new Date(from + 'T12:00:00');
+  while (isoOf(t) <= to) { out.push(isoOf(t)); t.setDate(t.getDate() + 1); }
+  return out;
+}
+function fmtDate(iso, opts) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, opts || { month: 'short', day: 'numeric', year: 'numeric' });
+}
+const ABBR = { street: 'st', avenue: 'ave', road: 'rd', drive: 'dr', boulevard: 'blvd', lane: 'ln', court: 'ct', place: 'pl', circle: 'cir', terrace: 'ter', highway: 'hwy', parkway: 'pkwy', north: 'n', south: 's', east: 'e', west: 'w' };
+function addrKey(num, street, suite = '') {
+  const words = street.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean).map(w => ABBR[w] || w);
+  const su = suite.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  return num.trim().toLowerCase().replace(/\s+/g, '') + ' ' + words.join(' ') + (su ? ' #' + su : '');
+}
+const addr = s => `${s.number} ${s.street}${s.suite ? ', ' + s.suite : ''}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const k of kids) n.append(k);
+  return n;
+}
+function sortStops(list) {
+  return [...list].sort((a, b) => a.street.localeCompare(b.street) || (parseInt(a.number, 10) || 0) - (parseInt(b.number, 10) || 0));
+}
+function dist(a, b) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// ---------- storage ----------
+let stops = [];
+try { stops = JSON.parse(localStorage.getItem(KEY_STOPS) || '[]'); } catch (e) { stops = []; }
+function persist() {
+  try { localStorage.setItem(KEY_STOPS, JSON.stringify(stops)); return true; }
+  catch (e) { setStatus("Couldn't save on this device: " + e.message); return false; }
+}
+function setStatus(t) { const s = $('status'); s.textContent = t; s.hidden = !t; }
+function setMsg(t) { const m = $('msg'); m.textContent = t; m.hidden = !t; }
+
+// ---------- views ----------
+let editingId = null, selected = new Set(), gps = null, armedDelete = false;
+function showView(name) {
+  $('v-stops').hidden = name !== 'stops';
+  $('v-form').hidden = name !== 'form';
+  $('v-print').hidden = name !== 'print';
+  $('v-tools').hidden = name !== 'tools';
+  $('nav-stops').classList.toggle('on', name === 'stops');
+  $('nav-add').classList.toggle('on', name === 'form');
+  $('nav-print').classList.toggle('on', name === 'print');
+  $('nav-tools').classList.toggle('on', name === 'tools');
+  if (name === 'print') renderReport();
+  if (name === 'stops') renderList();
+  if (name === 'tools') $('tt-key').value = '', $('tt-msg').textContent = localStorage.getItem(KEY_TT) ? 'A key is saved on this device.' : 'No key saved yet.';
+  window.scrollTo(0, 0);
+}
+
+function renderList() {
+  const q = $('search').value.trim().toLowerCase();
+  const items = sortStops(stops).filter(s => addr(s).toLowerCase().includes(q));
+  const list = $('list');
+  list.replaceChildren();
+  if (!items.length) {
+    list.append(el('p', { class: 'muted' }, stops.length ? 'No matches.' : 'No stops yet. Tap + Add to create the first one.'));
+    return;
+  }
+  for (const s of items) {
+    const n = s.closedDates.length;
+    const detail = n ? `${n} closed day${n > 1 ? 's' : ''}: ${s.closedDates.slice(0, 3).map(d => fmtDate(d)).join(', ')}${n > 3 ? '…' : ''}` : 'No closures set';
+    list.append(el('div', { class: 'card-row' },
+      el('div', { class: 'grow' }, el('strong', {}, addr(s)), el('div', { class: 'muted' }, detail)),
+      el('button', { class: 'ghost small', onclick: () => startEdit(s.id) }, 'Edit')));
+  }
+}
+$('search').oninput = renderList;
+
+function openForm(s) {
+  editingId = s ? s.id : null;
+  $('num').value = s ? s.number : '';
+  $('street').value = s ? s.street : '';
+  $('suite').value = s ? (s.suite || '') : '';
+  selected = new Set(s ? s.closedDates : []);
+  gps = s && s.lat != null ? { lat: s.lat, lng: s.lng } : null;
+  $('form-title').textContent = s ? 'Edit stop' : 'Add stop';
+  $('delete').hidden = !s;
+  $('delete').textContent = 'Delete stop';
+  armedDelete = false;
+  $('gps-msg').textContent = gps ? 'Location saved on this stop.' : '';
+  $('suggest').replaceChildren();
+  setMsg('');
+  $('range-note').textContent = `Today is ${fmtDate(todayISO(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}. Closed days run through January 1, 2027.`;
+  renderCal();
+  updateCount();
+  checkDup();
+  renderNearby();
+  showView('form');
+}
+function startNew() { openForm(null); }
+function startEdit(id) { openForm(stops.find(x => x.id === id)); }
+$('nav-stops').onclick = () => showView('stops');
+$('nav-add').onclick = () => startNew();
+$('nav-print').onclick = () => showView('print');
+$('nav-tools').onclick = () => showView('tools');
+
+function checkDup() {
+  const num = $('num').value, st = $('street').value, su = $('suite').value;
+  const notice = $('dup');
+  if (!num.trim() || !st.trim()) { notice.hidden = true; return null; }
+  const key = addrKey(num, st, su);
+  const hit = stops.find(s => s.id !== editingId && addrKey(s.number, s.street, s.suite || '') === key);
+  if (!hit) { notice.hidden = true; return null; }
+  notice.hidden = false;
+  notice.replaceChildren(
+    el('span', {}, `${addr(hit)} is already saved with ${hit.closedDates.length} closed day(s). It won't be added twice. `),
+    el('button', { class: 'ghost small', onclick: () => startEdit(hit.id) }, 'Open existing entry'));
+  return hit;
+}
+$('num').oninput = checkDup;
+$('street').oninput = checkDup;
+$('suite').oninput = checkDup;
+
+// ---------- location and address lookup ----------
+function ttKey() { return localStorage.getItem(KEY_TT) || ''; }
+
+async function reverseLookup(pt) {
+  const key = ttKey();
+  if (!key) throw Object.assign(new Error('nokey'), { code: 'nokey' });
+  const url = `https://api.tomtom.com/search/2/reverseGeocode/${pt.lat},${pt.lng}.json?key=${encodeURIComponent(key)}&radius=100`;
+  const r = await fetch(url);
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('badkey'), { code: 'badkey' });
+  if (!r.ok) throw Object.assign(new Error('http'), { code: 'http' });
+  const j = await r.json();
+  const found = j.addresses || [];
+  const a = found[0] && found[0].address;
+  if (!a || !a.streetName) return { count: found.length, number: '', street: '' };
+  return { count: found.length, number: a.streetNumber ? String(a.streetNumber) : '', street: String(a.streetName) };
+}
+
+async function lookupAddress(pt) {
+  const box = $('suggest');
+  box.replaceChildren();
+  if (!ttKey()) {
+    $('gps-msg').textContent = 'Add your TomTom key under Tools to get address suggestions. You can still type the address.';
+    return;
+  }
+  $('gps-msg').textContent = 'Looking up the street address…';
+  try {
+    const a = await reverseLookup(pt);
+    if (!a.street) { $('gps-msg').textContent = `TomTom returned ${a.count} result(s) but no street name for this spot. Type the address in.`; return; }
+    $('gps-msg').textContent = a.number ? 'Suggested address for your location:' : 'Street found, but no house number. Type the number in.';
+    box.append(el('button', { class: 'primary wide', onclick: () => { if (a.number) $('num').value = a.number; $('street').value = a.street; checkDup(); } }, a.number ? `Use ${a.number} ${a.street}` : `Use street: ${a.street}`));
+  } catch (e) {
+    $('gps-msg').textContent = e.code === 'badkey'
+      ? 'TomTom rejected the key. Check it under Tools. You can still type the address.'
+      : 'Address lookup failed. Check your connection, or type the address.';
+  }
+}
+
+function useGPS() {
+  if (!navigator.geolocation) { $('gps-msg').textContent = "This device can't get a location here."; return; }
+  $('gps-msg').textContent = 'Getting your location…';
+  navigator.geolocation.getCurrentPosition(p => {
+    gps = { lat: p.coords.latitude, lng: p.coords.longitude };
+    $('gps-msg').textContent = `Location found (about ${Math.round(p.coords.accuracy)} m accuracy).`;
+    renderNearby();
+    lookupAddress(gps);
+  }, e => {
+    $('gps-msg').textContent = e.code === 1
+      ? 'Location is blocked for this site. Allow location for this page in your browser settings, then try again.'
+      : 'Could not get location: ' + e.message;
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+$('gps').onclick = useGPS;
+
+function renderNearby() {
+  const box = $('nearby');
+  box.replaceChildren();
+  if (!gps) return;
+  const near = stops
+    .filter(s => s.lat != null && s.id !== editingId)
+    .map(s => ({ s, d: dist(gps, s) }))
+    .filter(x => x.d <= 150)
+    .sort((a, b) => a.d - b.d);
+  if (!near.length) {
+    box.append(el('p', { class: 'muted' }, 'No saved stops within 150 m of you.'));
+    return;
+  }
+  box.append(el('p', { class: 'muted' }, 'Closest saved stops. Tap one to open it:'));
+  for (const { s, d } of near.slice(0, 3)) {
+    box.append(el('button', { class: 'ghost wide', onclick: () => startEdit(s.id) }, `${addr(s)} · ${Math.round(d)} m`));
+  }
+}
+
+// ---------- calendar ----------
+function renderCal() {
+  const cal = $('cal');
+  cal.replaceChildren();
+  const today = todayISO();
+  let cur = null, grid = null;
+  for (const iso of dateRange(today, END)) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const key = y + '-' + m;
+    if (key !== cur) {
+      cur = key;
+      cal.append(el('h3', {}, new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })));
+      grid = el('div', { class: 'grid' });
+      ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(w => grid.append(el('div', { class: 'dow' }, w)));
+      for (let i = 0; i < new Date(y, m - 1, 1).getDay(); i++) grid.append(el('div'));
+      cal.append(grid);
+    }
+    const on = selected.has(iso);
+    const b = el('button', { class: 'day' + (on ? ' on' : '') + (iso === today ? ' today' : ''), 'aria-pressed': String(on), 'aria-label': fmtDate(iso, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }, String(d));
+    b.onclick = () => {
+      if (selected.has(iso)) selected.delete(iso); else selected.add(iso);
+      const now = selected.has(iso);
+      b.classList.toggle('on', now);
+      b.setAttribute('aria-pressed', String(now));
+      updateCount();
+    };
+    grid.append(b);
+  }
+}
+function updateCount() {
+  const n = selected.size;
+  $('count').textContent = `${n} day${n === 1 ? '' : 's'} selected`;
+}
+$('clear-days').onclick = () => { selected.clear(); renderCal(); updateCount(); };
+
+// ---------- save and delete ----------
+function save() {
+  const num = $('num').value.trim(), st = $('street').value.trim(), su = $('suite').value.trim();
+  if (!num || !st) { setMsg('Enter a street number and street name.'); return; }
+  if (checkDup()) { setMsg('This address already exists. Open the existing entry to edit it.'); return; }
+  const id = editingId || 'stop-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const old = stops.find(s => s.id === id);
+  const data = {
+    id, number: num, street: st, suite: su,
+    closedDates: [...selected].sort(),
+    lat: gps ? gps.lat : null,
+    lng: gps ? gps.lng : null,
+    createdAt: old ? old.createdAt : Date.now(),
+    updatedAt: Date.now()
+  };
+  stops = old ? stops.map(s => s.id === id ? data : s) : [...stops, data];
+  if (persist()) { editingId = null; showView('stops'); }
+}
+$('save').onclick = save;
+$('cancel').onclick = () => showView('stops');
+$('delete').onclick = () => {
+  if (!editingId) return;
+  if (!armedDelete) {
+    armedDelete = true;
+    $('delete').textContent = 'Tap again to confirm';
+    setTimeout(() => { armedDelete = false; $('delete').textContent = 'Delete stop'; }, 4000);
+    return;
+  }
+  stops = stops.filter(s => s.id !== editingId);
+  persist();
+  editingId = null;
+  showView('stops');
+};
+
+// ---------- printable list ----------
+function listRows(escape) {
+  return sortStops(stops).map(s => {
+    const dates = s.closedDates.length ? s.closedDates.map(d => fmtDate(d)).join(', ') : '—';
+    return `<tr><td>${escape(addr(s))}</td><td>${escape(dates)}</td></tr>`;
+  }).join('');
+}
+function renderReport() {
+  const r = $('report');
+  r.replaceChildren();
+  const sorted = sortStops(stops);
+  const withDays = sorted.filter(s => s.closedDates.length).length;
+  const printed = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  r.append(el('h2', {}, 'Route closures'), el('p', { class: 'muted' }, `Printed ${printed} · Closures through January 1, 2027`));
+  const tb = el('tbody');
+  for (const s of sorted) {
+    tb.append(el('tr', {}, el('td', {}, addr(s)), el('td', {}, s.closedDates.length ? s.closedDates.map(d => fmtDate(d)).join(', ') : '—')));
+  }
+  r.append(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Address'), el('th', {}, 'Closed on'))), tb));
+  if (!sorted.length) r.append(el('p', {}, 'No stops saved yet.'));
+  else r.append(el('p', { class: 'muted' }, `${sorted.length} stops · ${withDays} with closures`));
+}
+$('print-btn').onclick = () => window.print();
+
+function listHTML() {
+  const stamp = fmtDate(todayISO(), { month: 'long', day: 'numeric', year: 'numeric' });
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Route closures</title>
+<style>body{font:14px/1.4 system-ui,sans-serif;color:#000;margin:24px}h1{font-size:20px;margin:0 0 4px}p{margin:4px 0;color:#444}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:7px;border-bottom:1px solid #999;vertical-align:top}th{border-bottom:2px solid #000}tr{break-inside:avoid}@media print{body{margin:0}}</style></head>
+<body><h1>Route closures</h1><p>Printed ${esc(stamp)} · Closures through January 1, 2027</p>
+<table><thead><tr><th>Address</th><th>Closed on</th></tr></thead><tbody>${listRows(esc)}</tbody></table>
+<p>${stops.length} stops · ${stops.filter(s => s.closedDates.length).length} with closures</p></body></html>`;
+}
+
+// ---------- files: share, download, backup, restore ----------
+function deliver(blob, filename) {
+  const file = new File([blob], filename, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    return navigator.share({ files: [file], title: filename }).catch(() => {});
+  }
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+const dayStamp = () => todayISO();
+
+$('share-report').onclick = () => {
+  if (!stops.length) { setStatus('There are no stops to share yet.'); return; }
+  deliver(new Blob([listHTML()], { type: 'text/html' }), `route-closures-${dayStamp()}.html`);
+};
+$('backup').onclick = () => {
+  const data = JSON.stringify({ app: 'route-closures', version: 1, exportedAt: new Date().toISOString(), stops }, null, 2);
+  deliver(new Blob([data], { type: 'application/json' }), `route-closures-backup-${dayStamp()}.json`);
+};
+$('restore-file').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    const incoming = Array.isArray(parsed) ? parsed : parsed.stops;
+    if (!Array.isArray(incoming)) throw new Error('not a backup file');
+    const have = new Set(stops.map(s => addrKey(s.number, s.street, s.suite || '')));
+    let added = 0, skipped = 0;
+    for (const s of incoming) {
+      if (!s || !s.number || !s.street) { skipped++; continue; }
+      const key = addrKey(String(s.number), String(s.street), String(s.suite || ''));
+      if (have.has(key)) { skipped++; continue; }
+      have.add(key);
+      stops.push({
+        id: 'stop-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        number: String(s.number), street: String(s.street), suite: String(s.suite || ''),
+        closedDates: Array.isArray(s.closedDates) ? s.closedDates : [],
+        lat: s.lat ?? null, lng: s.lng ?? null,
+        createdAt: s.createdAt || Date.now(), updatedAt: Date.now()
+      });
+      added++;
+    }
+    persist();
+    $('restore-msg').textContent = `Added ${added} stop${added === 1 ? '' : 's'}. Skipped ${skipped} that were already saved or invalid.`;
+  } catch (err) {
+    $('restore-msg').textContent = "That file didn't work as a backup: " + err.message;
+  }
+  e.target.value = '';
+};
+
+// ---------- settings ----------
+$('tt-save').onclick = () => {
+  const v = $('tt-key').value.trim();
+  if (!v) { $('tt-msg').textContent = 'Paste the key first.'; return; }
+  localStorage.setItem(KEY_TT, v);
+  $('tt-key').value = '';
+  $('tt-msg').textContent = 'Key saved on this device.';
+};
+let clearArmed = false;
+$('clear-all').onclick = () => {
+  if (!stops.length) { setStatus('There is nothing to clear.'); return; }
+  if (!clearArmed) {
+    clearArmed = true;
+    $('clear-all').textContent = `Tap again to delete all ${stops.length} stops`;
+    setTimeout(() => { clearArmed = false; $('clear-all').textContent = 'Clear all stops'; }, 4000);
+    return;
+  }
+  stops = [];
+  persist();
+  clearArmed = false;
+  $('clear-all').textContent = 'Clear all stops';
+  setStatus('All stops were deleted from this device.');
+  showView('stops');
+};
+
+showView('stops');
+</script>
+</body>
+</html>
